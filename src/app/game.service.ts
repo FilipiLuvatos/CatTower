@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { AudioService } from './audio.service';
-import { Building, GameState, Obstacle, ObstacleKind, Pickup, PickupKind } from './game.models';
+import { Building, GameState, Obstacle, Pickup } from './game.models';
 import { RankingEntry, StorageService } from './storage.service';
+import { WorldGeneratorService } from './world-generator.service';
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
@@ -35,15 +36,13 @@ export class GameService {
   obstacles: Obstacle[] = [];
 
   private loopId: ReturnType<typeof setInterval> | null = null;
-  private pickupId = 0;
-  private obstacleId = 0;
   private buildingsSinceLastPickup = 0;
   private now = 0;
-  private readonly palette = ['#314b77', '#42658f', '#5c7c99', '#7f5977', '#5b4d7a'];
 
   constructor(
     private readonly audio: AudioService,
     private readonly storage: StorageService,
+    private readonly worldGenerator: WorldGeneratorService,
   ) {}
 
   get currentSpeed(): number {
@@ -159,13 +158,11 @@ export class GameService {
     this.catVelocityY = 0;
     this.boostUntil = 0;
     this.now = 0;
-    this.pickupId = 0;
-    this.obstacleId = 0;
     this.buildingsSinceLastPickup = 0;
-    this.buildings = this.createStartingBuildings();
-    this.pickups = [];
-    this.obstacles = [];
-    this.seedStartingWorld();
+    this.worldGenerator.reset();
+    this.buildings = this.worldGenerator.createStartingBuildings();
+    this.pickups = this.worldGenerator.createSeedPickups(this.buildings);
+    this.obstacles = this.worldGenerator.createSeedObstacles(this.buildings);
     this.catY = this.getCurrentRoofY();
   }
 
@@ -207,58 +204,19 @@ export class GameService {
     this.trimWorld();
   }
 
-  private createStartingBuildings(): Building[] {
-    const base = [
-      { x: 80, width: 220, height: 118, windows: 8, color: '#314b77' },
-      { x: 380, width: 180, height: 168, windows: 10, color: '#5c7c99' },
-      { x: 640, width: 210, height: 142, windows: 8, color: '#7f5977' },
-      { x: 930, width: 200, height: 194, windows: 12, color: '#42658f' },
-      { x: 1200, width: 220, height: 162, windows: 10, color: '#5b4d7a' },
-    ];
-
-    return base.map((building) => ({ ...building, passed: false }));
-  }
-
-  private seedStartingWorld(): void {
-    this.createPickup(this.buildings[1], 'fish');
-    this.createPickup(this.buildings[3], 'boost');
-    this.createObstacle(this.buildings[2], 'vent', 0.26);
-    this.createObstacle(this.buildings[4], 'tank', 0.62);
-  }
-
   private extendBuildings(): void {
-    let lastBuilding = this.buildings[this.buildings.length - 1];
+    const lastBuilding = this.buildings[this.buildings.length - 1];
+    const nextBuildings = this.worldGenerator.extendBuildings(
+      lastBuilding,
+      this.cameraX,
+      this.sceneWidth,
+      this.score,
+    );
 
-    while (lastBuilding.x + lastBuilding.width < this.cameraX + this.sceneWidth + 460) {
-      const pressure = Math.min(1, this.score / 40);
-      const width = this.randomBetween(150 - Math.round(pressure * 18), 240 - Math.round(pressure * 24));
-      const gap = this.randomBetween(72 + Math.round(pressure * 12), 152 + Math.round(pressure * 42));
-      const heightShift = this.randomBetween(-54, 58);
-      const height = this.clamp(lastBuilding.height + heightShift, 110, 276);
-      const building: Building = {
-        x: lastBuilding.x + lastBuilding.width + gap,
-        width,
-        height,
-        windows: Math.max(6, Math.floor(width / 22)),
-        color: this.palette[this.randomBetween(0, this.palette.length - 1)],
-        passed: false,
-      };
-
+    for (const building of nextBuildings) {
       this.buildings.push(building);
-
-      if (Math.random() < 0.55) {
-        this.createPickup(building, 'fish');
-      }
-
-      if (Math.random() < 0.15 + pressure * 0.2) {
-        this.createPickup(building, 'boost');
-      }
-
-      if (Math.random() < 0.26 + pressure * 0.26) {
-        this.createRandomObstacle(building);
-      }
-
-      lastBuilding = building;
+      this.pickups.push(...this.worldGenerator.maybeCreatePickups(building, this.score));
+      this.obstacles.push(...this.worldGenerator.maybeCreateObstacle(building, this.score));
     }
   }
 
@@ -341,42 +299,6 @@ export class GameService {
         this.storage.setBestScore(this.bestScore);
       }
     }
-  }
-
-  private createPickup(building: Building, kind: PickupKind): void {
-    const xOffset = kind === 'fish' ? building.width * 0.5 - 12 : building.width * 0.72 - 12;
-    const yOffset = kind === 'fish' ? 34 : 48;
-
-    this.pickups.push({
-      id: ++this.pickupId,
-      x: building.x + xOffset,
-      y: building.height + yOffset,
-      kind,
-      collected: false,
-      bob: Math.random() * Math.PI * 2,
-    });
-  }
-
-  private createRandomObstacle(building: Building): void {
-    const kinds: ObstacleKind[] = ['tank', 'sign', 'vent'];
-    const kind = kinds[this.randomBetween(0, kinds.length - 1)];
-    const position = this.randomBetween(24, 72) / 100;
-    this.createObstacle(building, kind, position);
-  }
-
-  private createObstacle(building: Building, kind: ObstacleKind, position: number): void {
-    const width = kind === 'tank' ? 42 : kind === 'sign' ? 28 : 34;
-    const height = kind === 'tank' ? 42 : kind === 'sign' ? 46 : 24;
-    const clampedPosition = this.clamp(position, 0.18, 0.78);
-
-    this.obstacles.push({
-      id: ++this.obstacleId,
-      x: building.x + building.width * clampedPosition - width / 2,
-      y: building.height,
-      width,
-      height,
-      kind,
-    });
   }
 
   private findLandingBuilding(previousY: number): Building | null {
@@ -473,13 +395,5 @@ export class GameService {
     };
 
     this.ranking = this.storage.pushRanking(entry);
-  }
-
-  private clamp(value: number, min: number, max: number): number {
-    return Math.min(max, Math.max(min, value));
-  }
-
-  private randomBetween(min: number, max: number): number {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
   }
 }

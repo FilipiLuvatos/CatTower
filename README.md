@@ -1,5 +1,7 @@
 # Cattower
 
+Este e um jogo gratis, desenvolvido para fins de diversao e aprendizado.
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.4.
 
 ## Development server
