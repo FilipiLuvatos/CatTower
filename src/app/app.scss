@@ -1,0 +1,34 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  color: #f8f3e8;
+  background:
+    radial-gradient(circle at top, rgba(255, 214, 153, 0.16), transparent 32%),
+    linear-gradient(180deg, #10203d 0%, #1f3057 45%, #f1874f 100%);
+  font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.game-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 28px;
+  padding: 24px;
+}
+
+@media (max-width: 980px) {
+  .game-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .game-shell {
+    padding: 14px;
+    gap: 16px;
+  }
+}

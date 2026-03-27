@@ -1,0 +1,122 @@
+<section class="scene-card">
+  <div class="status-bar">
+    <div class="status-chip" [class.ready]="state() === 'ready'" [class.gameover]="state() === 'gameover'">
+      @if (state() === 'ready') {
+        Toque para comecar
+      } @else if (state() === 'gameover') {
+        {{ gameOverReason() }}
+      } @else {
+        Velocidade {{ currentSpeed() | number: '1.0-0' }}
+      }
+    </div>
+
+    @if (boostSeconds() > 0) {
+      <div class="status-chip boost">Boost {{ boostSeconds() }}s</div>
+    }
+  </div>
+
+  <div class="scene" (click)="action.emit()">
+    <div class="scene-hud">
+      <div class="hud-card">
+        <span>Score</span>
+        <strong>{{ score() }}</strong>
+      </div>
+      <div class="hud-card">
+        <span>Combo</span>
+        <strong>x{{ combo() }}</strong>
+      </div>
+      <div class="hud-card">
+        <span>Best</span>
+        <strong>{{ bestScore() }}</strong>
+      </div>
+    </div>
+
+    <div class="moon"></div>
+    <div class="cloud cloud-a"></div>
+    <div class="cloud cloud-b"></div>
+
+    <div class="parallax far"></div>
+    <div class="parallax mid"></div>
+
+    <div class="buildings">
+      @for (building of buildings(); track trackBuilding($index, building)) {
+        <div class="roof" [ngStyle]="roofStyle(building)"></div>
+        <div class="building" [ngStyle]="buildingStyle(building)">
+          @for (window of windowArray(building.windows); track window) {
+            <span class="window"></span>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="pickups">
+      @for (pickup of pickups(); track trackPickup($index, pickup)) {
+        <div
+          class="pickup"
+          [class.fish]="pickup.kind === 'fish'"
+          [class.boost-pickup]="pickup.kind === 'boost'"
+          [ngStyle]="pickupStyle(pickup)"
+        >
+          {{ pickupIcon(pickup.kind) }}
+        </div>
+      }
+    </div>
+
+    <div class="obstacles">
+      @for (obstacle of obstacles(); track trackObstacle($index, obstacle)) {
+        <div class="obstacle" [class]=" 'obstacle ' + obstacle.kind" [ngStyle]="obstacleStyle(obstacle)"></div>
+      }
+    </div>
+
+    <div class="cat-shadow" [ngStyle]="shadowStyle()"></div>
+    <div class="cat" [class.boosting]="boostSeconds() > 0" [ngStyle]="catStyle()">CAT</div>
+
+    <div class="street"></div>
+
+    @if (state() !== 'playing') {
+      <div class="overlay">
+        <div class="overlay-card">
+          @if (state() === 'ready') {
+            <p class="overlay-tag">Missao noturna</p>
+            <h2>Suba pela cidade</h2>
+            <p>O gato corre sozinho. Acione o salto no momento certo, pegue peixes e desvie dos obstaculos.</p>
+            <div class="overlay-stats">
+              <div>
+                <span>Dica 1</span>
+                <strong>Peixes mantem o combo</strong>
+              </div>
+              <div>
+                <span>Dica 2</span>
+                <strong>Boost ajuda a salvar gaps longos</strong>
+              </div>
+            </div>
+            <p class="overlay-foot">Seu nome atual no ranking: {{ playerName() }}</p>
+          } @else {
+            <p class="overlay-tag">Resumo da rodada</p>
+            <h2>Fim de jogo</h2>
+            <p>{{ gameOverReason() }}</p>
+            <div class="overlay-stats">
+              <div>
+                <span>Pontos</span>
+                <strong>{{ score() }}</strong>
+              </div>
+              <div>
+                <span>Distancia</span>
+                <strong>{{ distance() }} m</strong>
+              </div>
+              <div>
+                <span>Peixes</span>
+                <strong>{{ fishCaught() }}</strong>
+              </div>
+              <div>
+                <span>Recorde</span>
+                <strong>{{ bestScore() }}</strong>
+              </div>
+            </div>
+            <p class="overlay-foot">Se a pontuacao entrar no top 5, ela fica salva neste navegador.</p>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</section>
